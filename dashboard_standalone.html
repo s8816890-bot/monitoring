@@ -1,0 +1,2075 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT Power Monitoring - ESP32 & PZEM-004T</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- MQTT.js over WebSocket CDN -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  
+  <!-- Custom Stylesheet -->
+  <style>
+/* ==========================================================================
+   PowerMonitor IoT - Modern Dark Mode Cyber Stylesheet
+   Responsive for Desktop, Tablet, and Mobile (HP)
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg-primary: #070b13;
+  --bg-secondary: #0d1424;
+  --bg-card: rgba(15, 23, 42, 0.78);
+  --border-color: rgba(51, 65, 85, 0.6);
+  --border-glow: rgba(56, 189, 248, 0.25);
+  
+  --cyan: #06b6d4;
+  --cyan-glow: rgba(6, 182, 212, 0.4);
+  --emerald: #10b981;
+  --emerald-glow: rgba(16, 185, 129, 0.4);
+  --amber: #f59e0b;
+  --amber-glow: rgba(245, 158, 11, 0.45);
+  --violet: #8b5cf6;
+  --violet-glow: rgba(139, 92, 246, 0.4);
+  --blue: #3b82f6;
+  --blue-glow: rgba(59, 130, 246, 0.4);
+  --rose: #f43f5e;
+  --rose-glow: rgba(244, 63, 94, 0.4);
+  --fuchsia: #d946ef;
+  --fuchsia-glow: rgba(217, 70, 239, 0.4);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-primary);
+  color: #f1f5f9;
+  min-height: 100vh;
+  line-height: 1.5;
+  background-image: 
+    radial-gradient(circle at 10% 10%, rgba(6, 182, 212, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 90% 15%, rgba(139, 92, 246, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.07) 0%, transparent 50%),
+    radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: auto, auto, auto, 28px 28px;
+  overflow-x: hidden;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Glassmorphism Card Base */
+.glass-panel {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-color);
+  border-radius: 1rem;
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.2);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.glass-panel:hover {
+  border-color: rgba(148, 163, 184, 0.35);
+  box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.55);
+}
+
+/* Card Glow Accent Tops */
+.card-accent-top {
+  position: relative;
+  overflow: hidden;
+}
+
+.card-accent-top::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent-color, var(--cyan));
+  box-shadow: 0 0 12px var(--accent-glow, var(--cyan-glow));
+}
+
+/* Color classes */
+.c-cyan { --accent-color: var(--cyan); --accent-glow: var(--cyan-glow); color: var(--cyan); }
+.c-emerald { --accent-color: var(--emerald); --accent-glow: var(--emerald-glow); color: var(--emerald); }
+.c-amber { --accent-color: var(--amber); --accent-glow: var(--amber-glow); color: var(--amber); }
+.c-violet { --accent-color: var(--violet); --accent-glow: var(--violet-glow); color: var(--violet); }
+.c-blue { --accent-color: var(--blue); --accent-glow: var(--blue-glow); color: var(--blue); }
+.c-fuchsia { --accent-color: var(--fuchsia); --accent-glow: var(--fuchsia-glow); color: var(--fuchsia); }
+
+/* Pulse Animation */
+@keyframes livePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.15); opacity: 0.6; }
+}
+
+.live-dot {
+  animation: livePulse 1.8s infinite ease-in-out;
+}
+
+/* Lamp Bulb 3D Graphic */
+.lamp-widget-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.bulb-wrapper {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+}
+
+.lamp-bulb {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  position: relative;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Lamp ON Animation & Glow */
+.lamp-bulb.lamp-on {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fef08a 25%, #f59e0b 65%, #b45309 100%);
+  box-shadow: 
+    0 0 35px 12px rgba(245, 158, 11, 0.65),
+    0 0 75px 25px rgba(245, 158, 11, 0.35),
+    inset 0 0 15px rgba(255, 255, 255, 0.85);
+  animation: bulbGlow 2.5s infinite alternate ease-in-out;
+}
+
+.lamp-bulb.lamp-on svg {
+  color: #78350f;
+  filter: drop-shadow(0 0 4px rgba(255,255,255,0.8));
+}
+
+.lamp-bulb.lamp-off {
+  background: radial-gradient(circle at 35% 35%, #334155 0%, #1e293b 70%, #0f172a 100%);
+  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.12), 0 6px 14px rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(71, 85, 105, 0.5);
+}
+
+.lamp-bulb.lamp-off svg {
+  color: #64748b;
+  opacity: 0.7;
+}
+
+@keyframes bulbGlow {
+  0% {
+    box-shadow: 
+      0 0 30px 10px rgba(245, 158, 11, 0.55),
+      0 0 65px 20px rgba(245, 158, 11, 0.25),
+      inset 0 0 12px rgba(255, 255, 255, 0.75);
+  }
+  100% {
+    box-shadow: 
+      0 0 45px 18px rgba(245, 158, 11, 0.8),
+      0 0 95px 35px rgba(245, 158, 11, 0.4),
+      inset 0 0 20px rgba(255, 255, 255, 0.95);
+  }
+}
+
+/* Toggle Switch Styles */
+.switch-container {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 52px;
+  height: 28px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #334155;
+  transition: .3s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 28px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 22px;
+  width: 22px;
+  left: 2px;
+  bottom: 2px;
+  background-color: #f8fafc;
+  transition: .3s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 50%;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+input:checked + .slider {
+  background-color: #10b981;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+}
+
+input:checked + .slider:before {
+  transform: translateX(24px);
+}
+
+/* Custom Lamp Big Toggle Button */
+.btn-lamp-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.4rem;
+  font-weight: 600;
+  border-radius: 0.75rem;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  border: none;
+  font-size: 0.95rem;
+}
+
+.btn-lamp-toggle.state-on {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #000;
+  box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+}
+
+.btn-lamp-toggle.state-on:hover {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.6);
+  transform: translateY(-1px);
+}
+
+.btn-lamp-toggle.state-off {
+  background: #1e293b;
+  color: #94a3b8;
+  border: 1px solid #475569;
+}
+
+.btn-lamp-toggle.state-off:hover {
+  background: #334155;
+  color: #f1f5f9;
+  border-color: #64748b;
+  transform: translateY(-1px);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+}
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Table Design */
+.data-table-container {
+  overflow-x: auto;
+  max-height: 420px;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(51, 65, 85, 0.5);
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+
+table.data-table th {
+  background-color: #0f172a;
+  color: #94a3b8;
+  font-weight: 600;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid #334155;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  white-space: nowrap;
+}
+
+table.data-table td {
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.35);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+table.data-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+table.data-table tbody tr:hover {
+  background-color: rgba(51, 65, 85, 0.3);
+}
+
+table.data-table tbody tr:first-child {
+  background-color: rgba(6, 182, 212, 0.08);
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge-online {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.badge-offline {
+  background: rgba(244, 63, 94, 0.15);
+  color: #fb7185;
+  border: 1px solid rgba(244, 63, 94, 0.3);
+}
+
+.badge-lamp-on {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.badge-lamp-off {
+  background: rgba(100, 116, 139, 0.2);
+  color: #94a3b8;
+  border: 1px solid rgba(100, 116, 139, 0.35);
+}
+
+/* Buttons */
+.btn-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.5rem;
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.btn-secondary {
+  background: #1e293b;
+  color: #cbd5e1;
+  border-color: #334155;
+}
+
+.btn-secondary:hover {
+  background: #334155;
+  color: #ffffff;
+  border-color: #475569;
+}
+
+.btn-danger {
+  background: rgba(244, 63, 94, 0.15);
+  color: #fb7185;
+  border-color: rgba(244, 63, 94, 0.3);
+}
+
+.btn-danger:hover {
+  background: rgba(244, 63, 94, 0.3);
+  color: #fff;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #06b6d4 0%, #0284c7 100%);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%);
+  box-shadow: 0 6px 16px rgba(6, 182, 212, 0.45);
+}
+
+/* Modal styling */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 1rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.modal-backdrop.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-content {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 1rem;
+  max-width: 520px;
+  width: 100%;
+  padding: 1.5rem;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+  transform: scale(0.95);
+  transition: transform 0.2s ease;
+}
+
+.modal-backdrop.active .modal-content {
+  transform: scale(1);
+}
+
+/* Mobile Adjustments (Responsive di HP) */
+@media (max-width: 640px) {
+  body {
+    background-size: auto, auto, auto, 20px 20px;
+  }
+  .header-actions {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .param-value {
+    font-size: 1.85rem !important;
+  }
+  .bulb-wrapper {
+    width: 80px;
+    height: 80px;
+  }
+  .lamp-bulb {
+    width: 60px;
+    height: 60px;
+  }
+}
+
+  </style>
+</head>
+<body class="p-3 sm:p-5 lg:p-7 antialiased selection:bg-cyan-500 selection:text-white">
+
+  <!-- ================= TOP HEADER ================= -->
+  <header class="max-w-7xl mx-auto mb-6">
+    <div class="glass-panel p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      
+      <!-- Brand & Title -->
+      <div class="flex items-center gap-3 sm:gap-4">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white text-2xl shadow-lg shadow-cyan-500/30">
+          <i class="fa-solid fa-bolt-lightning"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+            PowerMonitor <span class="text-cyan-400 font-extrabold text-sm sm:text-base px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800">IoT</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400">
+            ESP32 + PZEM-004T v3.0 + Sensor LDR + Relay Lampu
+          </p>
+        </div>
+      </div>
+
+      <!-- Live Status & Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- MQTT Broker Connection Status -->
+        <div class="glass-panel px-3 py-1.5 flex items-center gap-2 text-xs">
+          <span class="text-slate-400"><i class="fa-solid fa-server mr-1"></i>Broker:</span>
+          <span id="broker-status" class="badge badge-offline">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span> Disconnected
+          </span>
+        </div>
+
+        <!-- ESP32 Device Online/Offline Status -->
+        <div class="glass-panel px-3 py-1.5 flex items-center gap-2 text-xs">
+          <span class="text-slate-400"><i class="fa-solid fa-microchip mr-1"></i>ESP32:</span>
+          <span id="device-status" class="badge badge-offline">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span> Offline
+          </span>
+        </div>
+
+        <!-- Mode Simulasi Toggle -->
+        <div class="glass-panel px-3 py-1.5 flex items-center gap-2 text-xs">
+          <span class="text-slate-300 font-medium">Simulasi:</span>
+          <label class="switch">
+            <input type="checkbox" id="sim-toggle">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- Settings Button -->
+        <button id="btn-open-settings" class="btn-action btn-secondary" title="Konfigurasi MQTT">
+          <i class="fa-solid fa-gear"></i>
+          <span class="hidden sm:inline">Pengaturan</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main class="max-w-7xl mx-auto space-y-6">
+
+    <!-- ================= ROW 1: KONTROL LAMPU, SENSOR LDR, & MODE OPERASI ================= -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+      
+      <!-- 1. STATUS LAMPU / RELAY (GPIO 26) -->
+      <div class="glass-panel card-accent-top c-amber p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs mb-3">
+          <span class="font-semibold text-amber-400 flex items-center gap-1.5">
+            <i class="fa-solid fa-lightbulb"></i> STATUS LAMPU (RELAY)
+          </span>
+          <span id="lamp-badge" class="badge badge-lamp-off">MATI (OFF)</span>
+        </div>
+        
+        <div class="flex items-center gap-4 my-2">
+          <div class="bulb-wrapper">
+            <div id="lamp-bulb-element" class="lamp-bulb lamp-off">
+              <i class="fa-solid fa-lightbulb text-3xl"></i>
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-slate-400">Status Fisik Relay:</div>
+            <div id="lbl-lamp-status-text" class="text-xl font-bold text-white font-mono">LAMPU PADAM</div>
+            <div class="text-xs text-slate-400 mt-1">
+              Daya Beban: <span id="lbl-lamp-power" class="text-amber-400 font-mono font-semibold">0.0 W</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <span>Pin Relay: <strong class="text-slate-400">GPIO 26</strong></span>
+          <span>Update: <span id="lbl-lamp-time" class="text-slate-300 font-mono">--:--:--</span></span>
+        </div>
+      </div>
+
+      <!-- 2. SENSOR CAHAYA LDR (GPIO 34) -->
+      <div class="glass-panel card-accent-top c-violet p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs mb-3">
+          <span class="font-semibold text-violet-400 flex items-center gap-1.5">
+            <i class="fa-solid fa-sun-plant-wilt"></i> SENSOR CAHAYA LDR
+          </span>
+          <span id="tag-ldr-status" class="badge bg-slate-800 text-slate-300 border border-slate-700">
+            TERANG (DO = 0)
+          </span>
+        </div>
+
+        <div class="flex items-center gap-4 my-2">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-violet-900/60 to-purple-800/40 border border-violet-700/50 flex items-center justify-center text-3xl text-violet-300 shadow-lg shadow-violet-900/30">
+            <i id="icon-ldr" class="fa-solid fa-sun text-amber-400"></i>
+          </div>
+          <div>
+            <div class="text-xs text-slate-400">Kondisi Lingkungan:</div>
+            <div id="lbl-ldr-condition" class="text-2xl font-extrabold text-white font-mono tracking-wide">TERANG</div>
+            <p id="lbl-ldr-desc" class="text-xs text-slate-400 mt-1">
+              Siang / Terang (Lampu padam di mode AUTO)
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <span>Input Sensor: <strong class="text-slate-400">GPIO 34 (DO)</strong></span>
+          <span id="lbl-ldr-logic" class="text-violet-300">HIGH = Gelap | LOW = Terang</span>
+        </div>
+      </div>
+
+      <!-- 3. KONTROL MODE (AUTO vs MANUAL) & TOMBOL RELAY -->
+      <div class="glass-panel card-accent-top c-cyan p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs mb-3">
+          <span class="font-semibold text-cyan-400 flex items-center gap-1.5">
+            <i class="fa-solid fa-sliders"></i> MODE OPERASI KONTROL
+          </span>
+          <span id="badge-active-mode" class="badge bg-cyan-950/80 border border-cyan-800/80 text-cyan-300">
+            AUTO (LDR)
+          </span>
+        </div>
+
+        <div>
+          <!-- Switch Mode Selector Buttons -->
+          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-900/90 rounded-xl border border-slate-800 mb-3 text-xs">
+            <button id="btn-mode-auto" class="py-2 rounded-lg font-semibold transition-all duration-200 bg-cyan-600 text-white shadow-md shadow-cyan-600/30" onclick="switchControlMode('AUTO')">
+              <i class="fa-solid fa-robot mr-1"></i> AUTO (LDR)
+            </button>
+            <button id="btn-mode-manual" class="py-2 rounded-lg font-semibold transition-all duration-200 text-slate-400 hover:text-white" onclick="switchControlMode('MANUAL')">
+              <i class="fa-solid fa-hand mr-1"></i> MANUAL
+            </button>
+          </div>
+
+          <!-- Relay Toggle Button (Used in MANUAL or clicks to toggle) -->
+          <button id="btn-lamp-switch" class="btn-lamp-toggle state-off w-full" onclick="toggleLampRelay()">
+            <i class="fa-solid fa-power-off"></i>
+            <span id="btn-lamp-text">Nyalakan Lampu (Manual)</span>
+          </button>
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-slate-800 text-xs text-slate-400 flex items-center justify-between">
+          <span id="lbl-mode-hint" class="text-[11px] text-cyan-300">Mode AUTO: Lampu otomatis diatur sensor LDR.</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ================= ROW 2: PARAMETER KARTU ANGKA BESAR (6 METRICS) ================= -->
+    <section>
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+          <i class="fa-solid fa-gauge-high text-cyan-400"></i>
+          Parameter Pengukuran PZEM-004T v3.0
+        </h3>
+        <span class="text-xs text-slate-500 font-mono" id="last-update-time">Update: Menunggu data...</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        
+        <!-- 1. TEGANGAN (VOLTAGE) -->
+        <div class="glass-panel card-accent-top c-cyan p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+            <span class="font-medium tracking-wide flex items-center gap-1.5 text-cyan-400">
+              <i class="fa-solid fa-plug"></i> TEGANGAN (VOLTAGE)
+            </span>
+            <span id="tag-volt-status" class="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/60 text-cyan-300 text-[11px] font-semibold">
+              Normal
+            </span>
+          </div>
+          <div class="my-2">
+            <div class="flex items-baseline gap-2">
+              <span id="val-voltage" class="param-value text-4xl sm:text-5xl font-extrabold font-mono text-white tracking-tight">0.0</span>
+              <span class="text-xl sm:text-2xl font-bold text-cyan-400">V</span>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 font-mono">
+            <span>Min: <span id="min-voltage" class="text-slate-300">0.0</span> V</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+            <span>Target: 220 V</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+            <span>Max: <span id="max-voltage" class="text-slate-300">0.0</span> V</span>
+          </div>
+        </div>
+
+        <!-- 2. ARUS (CURRENT) -->
+        <div class="glass-panel card-accent-top c-emerald p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+            <span class="font-medium tracking-wide flex items-center gap-1.5 text-emerald-400">
+              <i class="fa-solid fa-wave-square"></i> ARUS LISTRIK (CURRENT)
+            </span>
+            <span id="tag-current-status" class="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/60 text-emerald-300 text-[11px] font-semibold">
+              Standby
+            </span>
+          </div>
+          <div class="my-2">
+            <div class="flex items-baseline gap-2">
+              <span id="val-current" class="param-value text-4xl sm:text-5xl font-extrabold font-mono text-white tracking-tight">0.000</span>
+              <span class="text-xl sm:text-2xl font-bold text-emerald-400">A</span>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 font-mono">
+            <span>Beban: <span id="lbl-current-percent" class="text-emerald-400">0%</span></span>
+            <div class="w-28 bg-slate-800 h-1.5 rounded-full overflow-hidden">
+              <div id="bar-current" class="bg-emerald-500 h-full w-0 transition-all duration-300"></div>
+            </div>
+            <span>Max: 20 A</span>
+          </div>
+        </div>
+
+        <!-- 3. DAYA AKTIF (POWER) -->
+        <div class="glass-panel card-accent-top c-amber p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+            <span class="font-medium tracking-wide flex items-center gap-1.5 text-amber-400">
+              <i class="fa-solid fa-fire-flame-curved"></i> DAYA AKTIF (POWER)
+            </span>
+            <span id="tag-power-status" class="px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800/60 text-amber-300 text-[11px] font-semibold">
+              Beban Rendah
+            </span>
+          </div>
+          <div class="my-2">
+            <div class="flex items-baseline gap-2">
+              <span id="val-power" class="param-value text-4xl sm:text-5xl font-extrabold font-mono text-white tracking-tight">0.0</span>
+              <span class="text-xl sm:text-2xl font-bold text-amber-400">W</span>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 font-mono">
+            <span>Peak: <span id="max-power" class="text-slate-300">0.0</span> W</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+            <span>Apparent: <span id="val-apparent" class="text-slate-300">0.0</span> VA</span>
+          </div>
+        </div>
+
+        <!-- 4. POWER FACTOR (PF) -->
+        <div class="glass-panel card-accent-top c-fuchsia p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+            <span class="font-medium tracking-wide flex items-center gap-1.5 text-fuchsia-400">
+              <i class="fa-solid fa-chart-pie"></i> POWER FACTOR (Cos φ)
+            </span>
+            <span id="tag-pf-status" class="px-2 py-0.5 rounded bg-fuchsia-950/80 border border-fuchsia-800/60 text-fuchsia-300 text-[11px] font-semibold">
+              Efisiensi Baik
+            </span>
+          </div>
+          <div class="my-2">
+            <div class="flex items-baseline gap-2">
+              <span id="val-pf" class="param-value text-4xl sm:text-5xl font-extrabold font-mono text-white tracking-tight">0.00</span>
+              <span class="text-xl sm:text-2xl font-bold text-fuchsia-400">PF</span>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 font-mono">
+            <span>Kualitas Daya: <span id="lbl-pf-quality" class="text-fuchsia-300 font-medium">Optimal</span></span>
+            <span>Range: 0.0 - 1.0</span>
+          </div>
+        </div>
+
+        <!-- 5. ENERGI (KWH) DENGAN TOMBOL RESET -->
+        <div class="glass-panel card-accent-top c-blue p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+            <span class="font-medium tracking-wide flex items-center gap-1.5 text-blue-400">
+              <i class="fa-solid fa-battery-three-quarters"></i> TOTAL ENERGI
+            </span>
+            <button id="btn-open-reset-modal" class="btn-action btn-danger text-[11px] py-0.5 px-2" title="Reset akumulasi kWh di PZEM-004T">
+              <i class="fa-solid fa-rotate-left"></i> Reset kWh
+            </button>
+          </div>
+          <div class="my-2">
+            <div class="flex items-baseline gap-2">
+              <span id="val-energy" class="param-value text-4xl sm:text-5xl font-extrabold font-mono text-white tracking-tight">0.000</span>
+              <span class="text-xl sm:text-2xl font-bold text-blue-400">kWh</span>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 font-mono">
+            <span>Est. Biaya: <span id="lbl-est-cost" class="text-blue-300">Rp 0</span></span>
+            <span>Tarif: Rp 1.444/kWh</span>
+          </div>
+        </div>
+
+        <!-- 6. FREKUENSI (HZ) -->
+        <div class="glass-panel card-accent-top c-violet p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+            <span class="font-medium tracking-wide flex items-center gap-1.5 text-violet-400">
+              <i class="fa-solid fa-arrows-spin"></i> FREKUENSI JALA-JALA
+            </span>
+            <span id="tag-freq-status" class="px-2 py-0.5 rounded bg-violet-950/80 border border-violet-800/60 text-violet-300 text-[11px] font-semibold">
+              Stabil 50 Hz
+            </span>
+          </div>
+          <div class="my-2">
+            <div class="flex items-baseline gap-2">
+              <span id="val-frequency" class="param-value text-4xl sm:text-5xl font-extrabold font-mono text-white tracking-tight">0.0</span>
+              <span class="text-xl sm:text-2xl font-bold text-violet-400">Hz</span>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400 font-mono">
+            <span>Standar PLN: 50.0 Hz</span>
+            <span>Deviasi: <span id="lbl-freq-dev" class="text-violet-300">0.0%</span></span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= ROW 3: GRAFIK GARIS REAL-TIME (CHART.JS) ================= -->
+    <section class="glass-panel p-4 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-chart-line text-cyan-400"></i>
+            Grafik Garis Real-Time (50 Data Terakhir)
+          </h3>
+          <p class="text-xs text-slate-400">
+            Visualisasi tren Tegangan (V), Arus (A), dan Daya Aktif (W) secara simultan
+          </p>
+        </div>
+
+        <!-- Chart Controls -->
+        <div class="flex items-center gap-2">
+          <!-- Toggle Chart Mode -->
+          <div class="inline-flex rounded-lg bg-slate-900 border border-slate-800 p-0.5 text-xs">
+            <button id="chart-btn-all" class="px-3 py-1.5 rounded-md font-medium text-white bg-slate-800" onclick="switchChartMode('all')">Semua</button>
+            <button id="chart-btn-v" class="px-3 py-1.5 rounded-md font-medium text-slate-400 hover:text-white" onclick="switchChartMode('voltage')">Tegangan</button>
+            <button id="chart-btn-i" class="px-3 py-1.5 rounded-md font-medium text-slate-400 hover:text-white" onclick="switchChartMode('current')">Arus</button>
+            <button id="chart-btn-p" class="px-3 py-1.5 rounded-md font-medium text-slate-400 hover:text-white" onclick="switchChartMode('power')">Daya</button>
+          </div>
+
+          <!-- Pause/Resume Chart -->
+          <button id="btn-toggle-chart-pause" class="btn-action btn-secondary text-xs" title="Jeda/Lanjut Grafik">
+            <i id="icon-pause-chart" class="fa-solid fa-pause"></i>
+            <span id="text-pause-chart" class="hidden sm:inline">Jeda</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Chart Canvas Container -->
+      <div class="relative w-full h-64 sm:h-80 md:h-96">
+        <canvas id="realtimePowerChart"></canvas>
+      </div>
+
+      <!-- Chart Legend Quick Badges -->
+      <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs font-mono">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-sm bg-cyan-400 inline-block shadow-sm shadow-cyan-400/50"></span>
+          <span class="text-slate-300">Tegangan (V)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-sm bg-emerald-400 inline-block shadow-sm shadow-emerald-400/50"></span>
+          <span class="text-slate-300">Arus (A)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-sm bg-amber-400 inline-block shadow-sm shadow-amber-400/50"></span>
+          <span class="text-slate-300">Daya Aktif (W)</span>
+        </div>
+        <span class="text-slate-500">•</span>
+        <span class="text-slate-400">Total buffer: <span id="chart-buffer-count" class="text-cyan-400">0</span>/50 data</span>
+      </div>
+    </section>
+
+    <!-- ================= ROW 4: TABEL RIWAYAT DATA (50 DATA TERAKHIR) ================= -->
+    <section class="glass-panel p-4 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-table-list text-cyan-400"></i>
+            Tabel Riwayat Data (50 Log Terakhir)
+          </h3>
+          <p class="text-xs text-slate-400">
+            Log pengukuran otomatis diperbarui setiap kali data PZEM dan Sensor LDR diterima
+          </p>
+        </div>
+
+        <!-- Table Action Buttons -->
+        <div class="flex items-center gap-2">
+          <button id="btn-export-csv" class="btn-action btn-primary" title="Download data riwayat sebagai CSV">
+            <i class="fa-solid fa-file-csv"></i>
+            <span>Ekspor CSV</span>
+          </button>
+          <button id="btn-clear-table" class="btn-action btn-secondary" title="Bersihkan log tabel">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>Bersihkan</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Responsive Data Table -->
+      <div class="data-table-container">
+        <table class="data-table font-mono" id="table-history">
+          <thead>
+            <tr>
+              <th class="w-12 text-center">#</th>
+              <th>Waktu</th>
+              <th>Tegangan (V)</th>
+              <th>Arus (A)</th>
+              <th>Daya (W)</th>
+              <th>Power Factor</th>
+              <th>Energi (kWh)</th>
+              <th>Frekuensi (Hz)</th>
+              <th class="text-center">Cahaya LDR</th>
+              <th class="text-center">Status Lampu</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr>
+              <td colspan="10" class="text-center py-8 text-slate-500 font-sans">
+                <i class="fa-solid fa-satellite-dish text-2xl mb-2 block animate-pulse"></i>
+                Menunggu kiriman data dari sensor PZEM-004T & LDR...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-3 flex items-center justify-between text-xs text-slate-500">
+        <span>Menampilkan <strong id="lbl-table-count" class="text-slate-300">0</strong> dari maksimal 50 data tersimpan.</span>
+        <span>Auto-scroll log terbaru ke baris paling atas.</span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= MODAL: RESET ENERGI CONFIRMATION ================= -->
+  <div id="modal-reset-energy" class="modal-backdrop">
+    <div class="modal-content">
+      <div class="flex items-center gap-3 text-rose-500 mb-3">
+        <div class="w-10 h-10 rounded-full bg-rose-500/10 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h4 class="text-lg font-bold text-white">Konfirmasi Reset Energi</h4>
+      </div>
+      <p class="text-sm text-slate-300 mb-4">
+        Apakah Anda yakin ingin mereset akumulasi energi (kWh) sensor PZEM-004T ke <strong>0.000 kWh</strong>?
+        Perintah reset akan dikirimkan langsung ke ESP32 melalui topik MQTT: <code class="text-cyan-400 font-mono text-xs">monitoring/pzem/reset</code>.
+      </p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="btn-cancel-reset" class="btn-action btn-secondary">Batal</button>
+        <button id="btn-confirm-reset" class="btn-action btn-danger">
+          <i class="fa-solid fa-check"></i> Ya, Reset Energi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: PENGATURAN MQTT ================= -->
+  <div id="modal-settings" class="modal-backdrop">
+    <div class="modal-content">
+      <div class="flex items-center justify-between mb-4 border-b border-slate-800 pb-3">
+        <h4 class="text-lg font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-sliders text-cyan-400"></i>
+          Konfigurasi MQTT & Topik
+        </h4>
+        <button id="btn-close-settings" class="text-slate-400 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="form-settings" class="space-y-3.5 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1 font-medium">MQTT Broker WebSocket Host</label>
+          <input type="text" id="cfg-broker-host" value="broker.hivemq.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-cyan-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1 font-medium">WebSocket Port</label>
+            <input type="number" id="cfg-broker-port" value="8884" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-cyan-500" placeholder="8884 (WSS) / 8000 (WS)">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-medium">Protocol</label>
+            <select id="cfg-protocol" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-cyan-500">
+              <option value="wss" selected>WSS (Secure SSL)</option>
+              <option value="ws">WS (Non-SSL)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1 font-medium">Topic Data Sensor (JSON)</label>
+          <input type="text" id="cfg-topic-data" value="monitoring/pzem/data" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-cyan-400 font-mono focus:outline-none focus:border-cyan-500">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1 font-medium">Topic Kontrol Relay Lampu (Pub)</label>
+          <input type="text" id="cfg-topic-lamp" value="monitoring/pzem/lampu" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-amber-400 font-mono focus:outline-none focus:border-cyan-500">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1 font-medium">Topic Mode Operasi (Pub)</label>
+          <input type="text" id="cfg-topic-mode" value="monitoring/pzem/mode" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-violet-400 font-mono focus:outline-none focus:border-cyan-500">
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1 font-medium">Topic Status Relay Lampu (Sub)</label>
+          <input type="text" id="cfg-topic-status" value="monitoring/pzem/status" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-emerald-400 font-mono focus:outline-none focus:border-cyan-500">
+        </div>
+
+        <div class="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+          <button type="button" id="btn-reset-default-cfg" class="btn-action btn-secondary">Default</button>
+          <button type="submit" class="btn-action btn-primary">Simpan & Hubungkan Ulang</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="max-w-7xl mx-auto mt-8 pt-4 border-t border-slate-800/80 text-center text-xs text-slate-500">
+    <p>Sistem Monitoring PZEM-004T v3.0 & ESP32 • Sensor LDR + Relay • MQTT HiveMQ</p>
+  </footer>
+
+  <!-- App Core Script -->
+  <script>
+/**
+ * ============================================================================
+ * PowerMonitor IoT - ESP32, PZEM-004T v3.0, Sensor LDR & Relay Control
+ * Pure Native JavaScript (Tanpa Framework)
+ * Features: MQTT over WebSocket, Realtime Chart.js, 50 Data Table,
+ *           LDR Light Sensor Widget, AUTO/MANUAL Control Mode, Energy Reset, Simulator
+ * ============================================================================
+ */
+
+// Global Configuration
+const config = {
+  brokerHost: 'broker.hivemq.com',
+  brokerPort: 8884, // 8884 for WSS (Secure), 8000 for WS
+  protocol: 'wss',
+  topicData: 'monitoring/pzem/data',
+  topicLampCmd: 'monitoring/pzem/lampu',
+  topicLampStatus: 'monitoring/pzem/status',
+  topicModeCmd: 'monitoring/pzem/mode',
+  topicReset: 'monitoring/pzem/reset',
+  topicDeviceStatus: 'monitoring/pzem/device_status',
+  clientId: 'pzem_web_' + Math.random().toString(16).substring(2, 10),
+  maxHistory: 50
+};
+
+// Application State
+const state = {
+  mqttClient: null,
+  isBrokerConnected: false,
+  isDeviceOnline: false,
+  deviceTimeoutTimer: null,
+  isSimulating: false,
+  simTimer: null,
+  isChartPaused: false,
+  chartMode: 'all', // 'all', 'voltage', 'current', 'power'
+  
+  // Electrical Measurements
+  voltage: 0.0,
+  current: 0.0,
+  power: 0.0,
+  pf: 0.0,
+  energy: 0.0,
+  frequency: 0.0,
+  
+  // Lamp & LDR Sensor State
+  lampState: false,          // true = ON, false = OFF
+  controlMode: 'AUTO',       // 'AUTO' (dikontrol LDR) atau 'MANUAL' (dikontrol dashboard)
+  lightCondition: 'TERANG',  // 'GELAP' atau 'TERANG'
+  lastLampChange: null,
+  
+  // Statistics
+  minVoltage: Infinity,
+  maxVoltage: -Infinity,
+  maxPower: 0,
+  
+  // History buffer (max 50 records)
+  history: []
+};
+
+// Chart Instance reference
+let powerChart = null;
+
+// ============================================================================
+// DOM ELEMENTS
+// ============================================================================
+const dom = {
+  // Status Badges
+  brokerStatus: document.getElementById('broker-status'),
+  deviceStatus: document.getElementById('device-status'),
+  simToggle: document.getElementById('sim-toggle'),
+  lastUpdateTime: document.getElementById('last-update-time'),
+  
+  // Lamp Relay Widget
+  lampBulb: document.getElementById('lamp-bulb-element'),
+  lampBadge: document.getElementById('lamp-badge'),
+  lblLampStatusText: document.getElementById('lbl-lamp-status-text'),
+  lblLampPower: document.getElementById('lbl-lamp-power'),
+  lblLampTime: document.getElementById('lbl-lamp-time'),
+  
+  // LDR Light Sensor Widget
+  tagLdrStatus: document.getElementById('tag-ldr-status'),
+  iconLdr: document.getElementById('icon-ldr'),
+  lblLdrCondition: document.getElementById('lbl-ldr-condition'),
+  lblLdrDesc: document.getElementById('lbl-ldr-desc'),
+  lblLdrLogic: document.getElementById('lbl-ldr-logic'),
+  
+  // Operation Mode & Manual Control
+  badgeActiveMode: document.getElementById('badge-active-mode'),
+  btnModeAuto: document.getElementById('btn-mode-auto'),
+  btnModeManual: document.getElementById('btn-mode-manual'),
+  btnLampSwitch: document.getElementById('btn-lamp-switch'),
+  btnLampText: document.getElementById('btn-lamp-text'),
+  lblModeHint: document.getElementById('lbl-mode-hint'),
+  
+  // Measurement Cards
+  valVoltage: document.getElementById('val-voltage'),
+  tagVoltStatus: document.getElementById('tag-volt-status'),
+  minVoltage: document.getElementById('min-voltage'),
+  maxVoltage: document.getElementById('max-voltage'),
+  
+  valCurrent: document.getElementById('val-current'),
+  tagCurrentStatus: document.getElementById('tag-current-status'),
+  lblCurrentPercent: document.getElementById('lbl-current-percent'),
+  barCurrent: document.getElementById('bar-current'),
+  
+  valPower: document.getElementById('val-power'),
+  tagPowerStatus: document.getElementById('tag-power-status'),
+  maxPower: document.getElementById('max-power'),
+  valApparent: document.getElementById('val-apparent'),
+  
+  valPf: document.getElementById('val-pf'),
+  tagPfStatus: document.getElementById('tag-pf-status'),
+  lblPfQuality: document.getElementById('lbl-pf-quality'),
+  
+  valEnergy: document.getElementById('val-energy'),
+  lblEstCost: document.getElementById('lbl-est-cost'),
+  btnOpenResetModal: document.getElementById('btn-open-reset-modal'),
+  
+  valFrequency: document.getElementById('val-frequency'),
+  tagFreqStatus: document.getElementById('tag-freq-status'),
+  lblFreqDev: document.getElementById('lbl-freq-dev'),
+  
+  // Chart Controls
+  btnToggleChartPause: document.getElementById('btn-toggle-chart-pause'),
+  iconPauseChart: document.getElementById('icon-pause-chart'),
+  textPauseChart: document.getElementById('text-pause-chart'),
+  chartBufferCount: document.getElementById('chart-buffer-count'),
+  
+  // Table Elements
+  tableBody: document.getElementById('table-body'),
+  lblTableCount: document.getElementById('lbl-table-count'),
+  btnExportCsv: document.getElementById('btn-export-csv'),
+  btnClearTable: document.getElementById('btn-clear-table'),
+  
+  // Modals
+  modalResetEnergy: document.getElementById('modal-reset-energy'),
+  btnCancelReset: document.getElementById('btn-cancel-reset'),
+  btnConfirmReset: document.getElementById('btn-confirm-reset'),
+  
+  modalSettings: document.getElementById('modal-settings'),
+  btnOpenSettings: document.getElementById('btn-open-settings'),
+  btnCloseSettings: document.getElementById('btn-close-settings'),
+  formSettings: document.getElementById('form-settings'),
+  cfgBrokerHost: document.getElementById('cfg-broker-host'),
+  cfgBrokerPort: document.getElementById('cfg-broker-port'),
+  cfgProtocol: document.getElementById('cfg-protocol'),
+  cfgTopicData: document.getElementById('cfg-topic-data'),
+  cfgTopicLamp: document.getElementById('cfg-topic-lamp'),
+  cfgTopicMode: document.getElementById('cfg-topic-mode'),
+  cfgTopicStatus: document.getElementById('cfg-topic-status'),
+  btnResetDefaultCfg: document.getElementById('btn-reset-default-cfg')
+};
+
+// ============================================================================
+// INITIALIZATION
+// ============================================================================
+document.addEventListener('DOMContentLoaded', () => {
+  loadConfigFromStorage();
+  initChart();
+  setupEventListeners();
+  connectMQTT();
+});
+
+// Load configuration from localStorage
+function loadConfigFromStorage() {
+  const saved = localStorage.getItem('power_monitor_cfg_v2');
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      Object.assign(config, parsed);
+      dom.cfgBrokerHost.value = config.brokerHost;
+      dom.cfgBrokerPort.value = config.brokerPort;
+      dom.cfgProtocol.value = config.protocol;
+      dom.cfgTopicData.value = config.topicData;
+      dom.cfgTopicLamp.value = config.topicLampCmd;
+      dom.cfgTopicMode.value = config.topicModeCmd;
+      dom.cfgTopicStatus.value = config.topicLampStatus;
+    } catch (e) {
+      console.warn('Gagal membaca konfigurasi lokal:', e);
+    }
+  }
+}
+
+// Save configuration to localStorage
+function saveConfigToStorage() {
+  localStorage.setItem('power_monitor_cfg_v2', JSON.stringify({
+    brokerHost: config.brokerHost,
+    brokerPort: config.brokerPort,
+    protocol: config.protocol,
+    topicData: config.topicData,
+    topicLampCmd: config.topicLampCmd,
+    topicModeCmd: config.topicModeCmd,
+    topicLampStatus: config.topicLampStatus
+  }));
+}
+
+// ============================================================================
+// MQTT COMMUNICATION (MQTT.js OVER WEBSOCKET)
+// ============================================================================
+function connectMQTT() {
+  if (state.isSimulating) return;
+
+  updateBrokerStatusBadge('connecting');
+  const wsUrl = `${config.protocol}://${config.brokerHost}:${config.brokerPort}/mqtt`;
+  console.log(`Connecting to MQTT Broker at ${wsUrl}...`);
+
+  const options = {
+    clientId: config.clientId,
+    clean: true,
+    connectTimeout: 8000,
+    reconnectPeriod: 5000,
+    keepalive: 30
+  };
+
+  try {
+    if (state.mqttClient) {
+      state.mqttClient.end(true);
+    }
+
+    state.mqttClient = mqtt.connect(wsUrl, options);
+
+    state.mqttClient.on('connect', () => {
+      console.log('✅ Terhubung ke Broker HiveMQ');
+      state.isBrokerConnected = true;
+      updateBrokerStatusBadge('connected');
+
+      // Subscribe topics
+      state.mqttClient.subscribe([
+        config.topicData,
+        config.topicLampStatus,
+        config.topicDeviceStatus
+      ], (err) => {
+        if (!err) {
+          console.log(`📡 Berhasil subscribe: ${config.topicData}, ${config.topicLampStatus}, ${config.topicDeviceStatus}`);
+        } else {
+          console.error('Gagal subscribe topik:', err);
+        }
+      });
+    });
+
+    state.mqttClient.on('message', (topic, message) => {
+      handleIncomingMqttMessage(topic, message.toString());
+    });
+
+    state.mqttClient.on('error', (err) => {
+      console.warn('MQTT Error:', err.message);
+      state.isBrokerConnected = false;
+      updateBrokerStatusBadge('disconnected');
+    });
+
+    state.mqttClient.on('close', () => {
+      state.isBrokerConnected = false;
+      updateBrokerStatusBadge('disconnected');
+    });
+
+    state.mqttClient.on('offline', () => {
+      state.isBrokerConnected = false;
+      updateBrokerStatusBadge('disconnected');
+    });
+
+  } catch (err) {
+    console.error('Inisialisasi MQTT Error:', err);
+    updateBrokerStatusBadge('disconnected');
+  }
+}
+
+// Handle incoming MQTT messages
+function handleIncomingMqttMessage(topic, payload) {
+  resetDeviceHeartbeat();
+
+  try {
+    // 1. Topic Data Telemetri PZEM + LDR (JSON)
+    if (topic === config.topicData) {
+      const data = JSON.parse(payload);
+      processSensorData(data);
+    }
+    // 2. Topic Status Lampu
+    else if (topic === config.topicLampStatus) {
+      const statusStr = payload.trim().toUpperCase();
+      const isLampOn = (statusStr === 'ON' || statusStr === '1' || statusStr === 'TRUE');
+      updateLampUI(isLampOn);
+    }
+    // 3. Topic Device Status (LWT / Online Heartbeat)
+    else if (topic === config.topicDeviceStatus) {
+      const devStatus = payload.trim().toLowerCase();
+      updateDeviceStatusBadge(devStatus === 'online');
+    }
+  } catch (e) {
+    console.error('Format data MQTT tidak valid:', e, payload);
+  }
+}
+
+// Publish MQTT Message
+function publishMqtt(topic, payload) {
+  if (state.isSimulating) {
+    console.log(`[SIMULASI] Publish ke ${topic}: ${payload}`);
+    return;
+  }
+
+  if (state.mqttClient && state.isBrokerConnected) {
+    state.mqttClient.publish(topic, payload, { qos: 0, retain: false }, (err) => {
+      if (err) {
+        console.error(`Gagal publish ke ${topic}:`, err);
+      } else {
+        console.log(`📤 Publish berhasil ke ${topic}: ${payload}`);
+      }
+    });
+  } else {
+    alert('Tidak terhubung ke MQTT Broker HiveMQ! Periksa koneksi internet Anda atau nyalakan Mode Simulasi.');
+  }
+}
+
+// Watchdog for ESP32 online/offline detection (triggers offline after 6.5s without data)
+function resetDeviceHeartbeat() {
+  updateDeviceStatusBadge(true);
+  clearTimeout(state.deviceTimeoutTimer);
+  state.deviceTimeoutTimer = setTimeout(() => {
+    updateDeviceStatusBadge(false);
+  }, 6500);
+}
+
+// ============================================================================
+// PROCESS SENSOR MEASUREMENTS & UI UPDATES
+// ============================================================================
+function processSensorData(data) {
+  const now = new Date();
+  const timeStr = now.toTimeString().split(' ')[0]; // "HH:MM:SS"
+
+  // Parse parameters: support Indonesian keys (tegangan, arus, daya, etc.) with fallbacks
+  const voltage = parseFloat(data.tegangan ?? data.voltage ?? 0);
+  const current = parseFloat(data.arus ?? data.current ?? 0);
+  const power = parseFloat(data.daya ?? data.power ?? 0);
+  const pf = parseFloat(data.pf ?? data.power_factor ?? 0);
+  const energy = parseFloat(data.energi ?? data.energy ?? 0);
+  const frequency = parseFloat(data.frekuensi ?? data.frequency ?? 0);
+
+  // Status Lampu & LDR & Mode
+  const rawLamp = String(data.status_lampu ?? data.lampu ?? 'OFF').toUpperCase();
+  const isLampOn = (rawLamp === 'ON' || rawLamp === '1' || rawLamp === 'TRUE');
+  
+  const rawLdr = String(data.kondisi_cahaya ?? data.cahaya ?? 'TERANG').toUpperCase();
+  const lightCond = (rawLdr === 'GELAP' || rawLdr === 'DARK') ? 'GELAP' : 'TERANG';
+
+  const mode = String(data.mode ?? state.controlMode).toUpperCase();
+
+  // Update State
+  state.voltage = voltage;
+  state.current = current;
+  state.power = power;
+  state.pf = pf;
+  state.energy = energy;
+  state.frequency = frequency;
+  state.lightCondition = lightCond;
+  state.controlMode = (mode === 'MANUAL') ? 'MANUAL' : 'AUTO';
+
+  // Min / Max Tracking
+  if (voltage > 0) {
+    if (voltage < state.minVoltage) state.minVoltage = voltage;
+    if (voltage > state.maxVoltage) state.maxVoltage = voltage;
+  }
+  if (power > state.maxPower) state.maxPower = power;
+
+  // Update UI Subsections
+  updateLampUI(isLampOn);
+  updateLdrUI(lightCond);
+  updateModeUI(state.controlMode);
+
+  // ================= UPDATE BIG METRIC CARDS =================
+  // 1. Voltage
+  dom.valVoltage.textContent = voltage.toFixed(1);
+  dom.minVoltage.textContent = state.minVoltage === Infinity ? '0.0' : state.minVoltage.toFixed(1);
+  dom.maxVoltage.textContent = state.maxVoltage === -Infinity ? '0.0' : state.maxVoltage.toFixed(1);
+  if (voltage >= 200 && voltage <= 240) {
+    dom.tagVoltStatus.textContent = 'Normal';
+    dom.tagVoltStatus.className = 'px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800/60 text-cyan-300 text-[11px] font-semibold';
+  } else if (voltage > 240) {
+    dom.tagVoltStatus.textContent = 'Tegangan Tinggi';
+    dom.tagVoltStatus.className = 'px-2 py-0.5 rounded bg-rose-950/80 border border-rose-800/60 text-rose-300 text-[11px] font-semibold';
+  } else if (voltage > 0) {
+    dom.tagVoltStatus.textContent = 'Tegangan Rendah';
+    dom.tagVoltStatus.className = 'px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800/60 text-amber-300 text-[11px] font-semibold';
+  } else {
+    dom.tagVoltStatus.textContent = 'Off';
+  }
+
+  // 2. Current
+  dom.valCurrent.textContent = current.toFixed(3);
+  const currentPercent = Math.min(100, Math.round((current / 20) * 100));
+  dom.lblCurrentPercent.textContent = currentPercent + '%';
+  dom.barCurrent.style.width = currentPercent + '%';
+  if (current > 15) {
+    dom.tagCurrentStatus.textContent = 'Beban Tinggi';
+    dom.tagCurrentStatus.className = 'px-2 py-0.5 rounded bg-rose-950/80 border border-rose-800/60 text-rose-300 text-[11px] font-semibold';
+  } else if (current > 0.05) {
+    dom.tagCurrentStatus.textContent = 'Beban Aktif';
+    dom.tagCurrentStatus.className = 'px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-800/60 text-emerald-300 text-[11px] font-semibold';
+  } else {
+    dom.tagCurrentStatus.textContent = 'Standby';
+    dom.tagCurrentStatus.className = 'px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[11px] font-semibold';
+  }
+
+  // 3. Power
+  dom.valPower.textContent = power.toFixed(1);
+  dom.maxPower.textContent = state.maxPower.toFixed(1);
+  const apparentPower = (voltage * current).toFixed(1);
+  dom.valApparent.textContent = apparentPower;
+  if (power > 2000) {
+    dom.tagPowerStatus.textContent = 'Daya Tinggi';
+    dom.tagPowerStatus.className = 'px-2 py-0.5 rounded bg-rose-950/80 border border-rose-800/60 text-rose-300 text-[11px] font-semibold';
+  } else if (power > 2.0) {
+    dom.tagPowerStatus.textContent = 'Beban Menyala';
+    dom.tagPowerStatus.className = 'px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800/60 text-amber-300 text-[11px] font-semibold';
+  } else {
+    dom.tagPowerStatus.textContent = 'Beban Rendah';
+    dom.tagPowerStatus.className = 'px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[11px] font-semibold';
+  }
+
+  // 4. Power Factor
+  dom.valPf.textContent = pf.toFixed(2);
+  if (pf >= 0.85) {
+    dom.tagPfStatus.textContent = 'Efisiensi Baik';
+    dom.tagPfStatus.className = 'px-2 py-0.5 rounded bg-fuchsia-950/80 border border-fuchsia-800/60 text-fuchsia-300 text-[11px] font-semibold';
+    dom.lblPfQuality.textContent = 'Optimal (≥0.85)';
+  } else if (pf > 0) {
+    dom.tagPfStatus.textContent = 'Efisiensi Rendah';
+    dom.tagPfStatus.className = 'px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800/60 text-amber-300 text-[11px] font-semibold';
+    dom.lblPfQuality.textContent = 'Kurang Optimal (<0.85)';
+  } else {
+    dom.tagPfStatus.textContent = 'Nol';
+    dom.lblPfQuality.textContent = 'Tanpa Beban';
+  }
+
+  // 5. Energy (kWh)
+  dom.valEnergy.textContent = energy.toFixed(3);
+  const estCost = Math.round(energy * 1444.70); // Tarif R1 non-subsidi ~Rp 1.444,70 / kWh
+  dom.lblEstCost.textContent = 'Rp ' + estCost.toLocaleString('id-ID');
+
+  // 6. Frequency
+  dom.valFrequency.textContent = frequency.toFixed(1);
+  const freqDeviation = Math.abs(frequency - 50.0).toFixed(1);
+  dom.lblFreqDev.textContent = `${freqDeviation} Hz`;
+  if (frequency >= 49.5 && frequency <= 50.5) {
+    dom.tagFreqStatus.textContent = 'Stabil 50 Hz';
+    dom.tagFreqStatus.className = 'px-2 py-0.5 rounded bg-violet-950/80 border border-violet-800/60 text-violet-300 text-[11px] font-semibold';
+  } else if (frequency > 0) {
+    dom.tagFreqStatus.textContent = 'Fluktuatif';
+    dom.tagFreqStatus.className = 'px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800/60 text-amber-300 text-[11px] font-semibold';
+  } else {
+    dom.tagFreqStatus.textContent = 'Off';
+  }
+
+  dom.lastUpdateTime.textContent = `Update: ${timeStr}`;
+
+  // ================= RECORD TO HISTORY (MAX 50) =================
+  const newRecord = {
+    timestamp: timeStr,
+    voltage: voltage.toFixed(1),
+    current: current.toFixed(3),
+    power: power.toFixed(1),
+    pf: pf.toFixed(2),
+    energy: energy.toFixed(3),
+    frequency: frequency.toFixed(1),
+    lightCondition: lightCond,
+    lampStatus: isLampOn ? 'ON' : 'OFF'
+  };
+
+  state.history.unshift(newRecord);
+  if (state.history.length > config.maxHistory) {
+    state.history.pop();
+  }
+
+  renderHistoryTable();
+
+  if (!state.isChartPaused) {
+    appendChartData(timeStr, voltage, current, power);
+  }
+}
+
+// ============================================================================
+// LAMP, LDR, AND CONTROL MODE UI UPDATES
+// ============================================================================
+function updateLampUI(isOn) {
+  if (state.lampState !== isOn) {
+    state.lampState = isOn;
+    state.lastLampChange = new Date().toTimeString().split(' ')[0];
+    dom.lblLampTime.textContent = state.lastLampChange;
+  }
+
+  dom.lblLampPower.textContent = `${state.power.toFixed(1)} W`;
+
+  if (isOn) {
+    dom.lampBulb.classList.remove('lamp-off');
+    dom.lampBulb.classList.add('lamp-on');
+    dom.lampBadge.textContent = 'MENYALA (ON)';
+    dom.lampBadge.className = 'badge badge-lamp-on';
+    dom.lblLampStatusText.textContent = 'LAMPU MENYALA';
+    dom.lblLampStatusText.className = 'text-xl font-bold text-amber-400 font-mono';
+    
+    dom.btnLampSwitch.classList.remove('state-off');
+    dom.btnLampSwitch.classList.add('state-on');
+    dom.btnLampText.textContent = 'Matikan Lampu (Manual)';
+  } else {
+    dom.lampBulb.classList.remove('lamp-on');
+    dom.lampBulb.classList.add('lamp-off');
+    dom.lampBadge.textContent = 'MATI (OFF)';
+    dom.lampBadge.className = 'badge badge-lamp-off';
+    dom.lblLampStatusText.textContent = 'LAMPU PADAM';
+    dom.lblLampStatusText.className = 'text-xl font-bold text-slate-400 font-mono';
+    
+    dom.btnLampSwitch.classList.remove('state-on');
+    dom.btnLampSwitch.classList.add('state-off');
+    dom.btnLampText.textContent = 'Nyalakan Lampu (Manual)';
+  }
+}
+
+function updateLdrUI(condition) {
+  if (condition === 'GELAP') {
+    dom.tagLdrStatus.textContent = 'GELAP (DO = 1)';
+    dom.tagLdrStatus.className = 'badge bg-indigo-950/80 border border-indigo-700/80 text-indigo-300';
+    dom.iconLdr.className = 'fa-solid fa-moon text-indigo-400';
+    dom.lblLdrCondition.textContent = 'GELAP';
+    dom.lblLdrCondition.className = 'text-2xl font-extrabold text-indigo-300 font-mono tracking-wide';
+    dom.lblLdrDesc.textContent = 'Malam / Gelap (Lampu otomatis MENYALA di mode AUTO)';
+  } else {
+    dom.tagLdrStatus.textContent = 'TERANG (DO = 0)';
+    dom.tagLdrStatus.className = 'badge bg-amber-950/60 border border-amber-800/60 text-amber-300';
+    dom.iconLdr.className = 'fa-solid fa-sun text-amber-400';
+    dom.lblLdrCondition.textContent = 'TERANG';
+    dom.lblLdrCondition.className = 'text-2xl font-extrabold text-amber-300 font-mono tracking-wide';
+    dom.lblLdrDesc.textContent = 'Siang / Terang (Lampu otomatis PADAM di mode AUTO)';
+  }
+}
+
+function updateModeUI(mode) {
+  state.controlMode = mode;
+  if (mode === 'AUTO') {
+    dom.badgeActiveMode.textContent = 'AUTO (LDR)';
+    dom.badgeActiveMode.className = 'badge bg-cyan-950/80 border border-cyan-800/80 text-cyan-300';
+    dom.btnModeAuto.className = 'py-2 rounded-lg font-semibold transition-all duration-200 bg-cyan-600 text-white shadow-md shadow-cyan-600/30';
+    dom.btnModeManual.className = 'py-2 rounded-lg font-semibold transition-all duration-200 text-slate-400 hover:text-white';
+    dom.lblModeHint.textContent = 'Mode AUTO: Lampu dikendalikan otomatis oleh Sensor LDR.';
+  } else {
+    dom.badgeActiveMode.textContent = 'MANUAL (Dashboard)';
+    dom.badgeActiveMode.className = 'badge bg-amber-950/80 border border-amber-800/80 text-amber-300';
+    dom.btnModeAuto.className = 'py-2 rounded-lg font-semibold transition-all duration-200 text-slate-400 hover:text-white';
+    dom.btnModeManual.className = 'py-2 rounded-lg font-semibold transition-all duration-200 bg-amber-600 text-white shadow-md shadow-amber-600/30';
+    dom.lblModeHint.textContent = 'Mode MANUAL: Lampu dikendalikan manual dari tombol dashboard.';
+  }
+}
+
+// Switch Control Mode (AUTO vs MANUAL)
+function switchControlMode(mode) {
+  console.log(`Beralih ke mode: ${mode}`);
+  updateModeUI(mode);
+
+  if (state.isSimulating) {
+    if (mode === 'AUTO') {
+      updateLampUI(state.lightCondition === 'GELAP');
+    }
+    return;
+  }
+
+  publishMqtt(config.topicModeCmd, mode);
+}
+
+// Toggle Lamp Relay from Web UI
+function toggleLampRelay() {
+  const nextCommand = state.lampState ? 'OFF' : 'ON';
+  console.log(`Mengirim perintah kontrol lampu: ${nextCommand}`);
+
+  // Mengubah ke mode MANUAL otomatis jika tombol ditekan
+  if (state.controlMode !== 'MANUAL') {
+    updateModeUI('MANUAL');
+    publishMqtt(config.topicModeCmd, 'MANUAL');
+  }
+
+  if (state.isSimulating) {
+    updateLampUI(!state.lampState);
+    return;
+  }
+
+  publishMqtt(config.topicLampCmd, nextCommand);
+}
+
+// ============================================================================
+// REAL-TIME CHART (CHART.JS)
+// ============================================================================
+function initChart() {
+  const ctx = document.getElementById('realtimePowerChart').getContext('2d');
+
+  const gradientVolt = ctx.createLinearGradient(0, 0, 0, 300);
+  gradientVolt.addColorStop(0, 'rgba(6, 182, 212, 0.35)');
+  gradientVolt.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
+
+  const gradientCurr = ctx.createLinearGradient(0, 0, 0, 300);
+  gradientCurr.addColorStop(0, 'rgba(16, 185, 129, 0.35)');
+  gradientCurr.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+
+  const gradientPower = ctx.createLinearGradient(0, 0, 0, 300);
+  gradientPower.addColorStop(0, 'rgba(245, 158, 11, 0.35)');
+  gradientPower.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
+
+  powerChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: 'Tegangan (V)',
+          data: [],
+          borderColor: '#06b6d4',
+          backgroundColor: gradientVolt,
+          borderWidth: 2,
+          fill: true,
+          tension: 0.35,
+          yAxisID: 'yVolt',
+          pointRadius: 2,
+          pointHoverRadius: 5
+        },
+        {
+          label: 'Arus (A)',
+          data: [],
+          borderColor: '#10b981',
+          backgroundColor: gradientCurr,
+          borderWidth: 2,
+          fill: true,
+          tension: 0.35,
+          yAxisID: 'yCurrent',
+          pointRadius: 2,
+          pointHoverRadius: 5
+        },
+        {
+          label: 'Daya Aktif (W)',
+          data: [],
+          borderColor: '#f59e0b',
+          backgroundColor: gradientPower,
+          borderWidth: 2,
+          fill: true,
+          tension: 0.35,
+          yAxisID: 'yPower',
+          pointRadius: 2,
+          pointHoverRadius: 5
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 350 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(15, 23, 42, 0.9)',
+          titleColor: '#e2e8f0',
+          bodyColor: '#f8fafc',
+          borderColor: '#334155',
+          borderWidth: 1,
+          padding: 10,
+          boxPadding: 4,
+          usePointStyle: true
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(51, 65, 85, 0.3)', drawBorder: false },
+          ticks: {
+            color: '#64748b',
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: 8
+          }
+        },
+        yVolt: {
+          type: 'linear',
+          display: true,
+          position: 'left',
+          suggestedMin: 180,
+          suggestedMax: 260,
+          grid: { color: 'rgba(51, 65, 85, 0.25)', drawBorder: false },
+          ticks: {
+            color: '#06b6d4',
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
+            callback: (val) => `${val}V`
+          }
+        },
+        yCurrent: {
+          type: 'linear',
+          display: false,
+          position: 'right',
+          suggestedMin: 0,
+          suggestedMax: 10,
+          grid: { drawOnChartArea: false },
+          ticks: {
+            color: '#10b981',
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
+            callback: (val) => `${val}A`
+          }
+        },
+        yPower: {
+          type: 'linear',
+          display: true,
+          position: 'right',
+          suggestedMin: 0,
+          suggestedMax: 1000,
+          grid: { drawOnChartArea: false },
+          ticks: {
+            color: '#f59e0b',
+            font: { family: "'JetBrains Mono', monospace", size: 10 },
+            callback: (val) => `${val}W`
+          }
+        }
+      }
+    }
+  });
+}
+
+// Append new datapoint to chart, keeping last 50 data points
+function appendChartData(timeLabel, volt, curr, pwr) {
+  if (!powerChart) return;
+
+  const labels = powerChart.data.labels;
+  const dataVolt = powerChart.data.datasets[0].data;
+  const dataCurr = powerChart.data.datasets[1].data;
+  const dataPwr = powerChart.data.datasets[2].data;
+
+  labels.push(timeLabel);
+  dataVolt.push(volt);
+  dataCurr.push(curr);
+  dataPwr.push(pwr);
+
+  if (labels.length > config.maxHistory) {
+    labels.shift();
+    dataVolt.shift();
+    dataCurr.shift();
+    dataPwr.shift();
+  }
+
+  dom.chartBufferCount.textContent = labels.length;
+  powerChart.update('none');
+}
+
+// Switch Chart Display Modes
+function switchChartMode(mode) {
+  state.chartMode = mode;
+  const btnAll = document.getElementById('chart-btn-all');
+  const btnV = document.getElementById('chart-btn-v');
+  const btnI = document.getElementById('chart-btn-i');
+  const btnP = document.getElementById('chart-btn-p');
+
+  [btnAll, btnV, btnI, btnP].forEach(b => {
+    b.className = 'px-3 py-1.5 rounded-md font-medium text-slate-400 hover:text-white';
+  });
+
+  if (mode === 'all') {
+    btnAll.className = 'px-3 py-1.5 rounded-md font-medium text-white bg-slate-800';
+    powerChart.data.datasets[0].hidden = false;
+    powerChart.data.datasets[1].hidden = false;
+    powerChart.data.datasets[2].hidden = false;
+    powerChart.options.scales.yVolt.display = true;
+    powerChart.options.scales.yCurrent.display = false;
+    powerChart.options.scales.yPower.display = true;
+  } else if (mode === 'voltage') {
+    btnV.className = 'px-3 py-1.5 rounded-md font-medium text-white bg-slate-800';
+    powerChart.data.datasets[0].hidden = false;
+    powerChart.data.datasets[1].hidden = true;
+    powerChart.data.datasets[2].hidden = true;
+    powerChart.options.scales.yVolt.display = true;
+    powerChart.options.scales.yCurrent.display = false;
+    powerChart.options.scales.yPower.display = false;
+  } else if (mode === 'current') {
+    btnI.className = 'px-3 py-1.5 rounded-md font-medium text-white bg-slate-800';
+    powerChart.data.datasets[0].hidden = true;
+    powerChart.data.datasets[1].hidden = false;
+    powerChart.data.datasets[2].hidden = true;
+    powerChart.options.scales.yVolt.display = false;
+    powerChart.options.scales.yCurrent.display = true;
+    powerChart.options.scales.yPower.display = false;
+  } else if (mode === 'power') {
+    btnP.className = 'px-3 py-1.5 rounded-md font-medium text-white bg-slate-800';
+    powerChart.data.datasets[0].hidden = true;
+    powerChart.data.datasets[1].hidden = true;
+    powerChart.data.datasets[2].hidden = false;
+    powerChart.options.scales.yVolt.display = false;
+    powerChart.options.scales.yCurrent.display = false;
+    powerChart.options.scales.yPower.display = true;
+  }
+
+  powerChart.update();
+}
+
+// ============================================================================
+// DATA HISTORY TABLE (50 ITEMS WITH LDR & LAMP STATUS)
+// ============================================================================
+function renderHistoryTable() {
+  if (state.history.length === 0) {
+    dom.tableBody.innerHTML = `
+      <tr>
+        <td colspan="10" class="text-center py-8 text-slate-500 font-sans">
+          <i class="fa-solid fa-satellite-dish text-2xl mb-2 block animate-pulse"></i>
+          Menunggu kiriman data dari sensor PZEM-004T & LDR...
+        </td>
+      </tr>
+    `;
+    dom.lblTableCount.textContent = '0';
+    return;
+  }
+
+  let rowsHtml = '';
+  state.history.forEach((row, idx) => {
+    const isLampOn = row.lampStatus === 'ON';
+    const lampBadge = isLampOn
+      ? `<span class="badge badge-lamp-on"><i class="fa-solid fa-lightbulb text-[10px]"></i> ON</span>`
+      : `<span class="badge badge-lamp-off"><i class="fa-regular fa-lightbulb text-[10px]"></i> OFF</span>`;
+
+    const isDark = row.lightCondition === 'GELAP';
+    const ldrBadge = isDark
+      ? `<span class="badge bg-indigo-950/80 text-indigo-300 border border-indigo-700/80"><i class="fa-solid fa-moon text-[10px]"></i> GELAP</span>`
+      : `<span class="badge bg-amber-950/50 text-amber-300 border border-amber-800/50"><i class="fa-solid fa-sun text-[10px]"></i> TERANG</span>`;
+
+    rowsHtml += `
+      <tr>
+        <td class="text-center text-slate-500 text-xs">${idx + 1}</td>
+        <td class="font-semibold text-slate-300">${row.timestamp}</td>
+        <td class="text-cyan-400 font-medium">${row.voltage} V</td>
+        <td class="text-emerald-400 font-medium">${row.current} A</td>
+        <td class="text-amber-400 font-medium">${row.power} W</td>
+        <td class="text-fuchsia-400">${row.pf}</td>
+        <td class="text-blue-400">${row.energy} kWh</td>
+        <td class="text-violet-400">${row.frequency} Hz</td>
+        <td class="text-center">${ldrBadge}</td>
+        <td class="text-center">${lampBadge}</td>
+      </tr>
+    `;
+  });
+
+  dom.tableBody.innerHTML = rowsHtml;
+  dom.lblTableCount.textContent = state.history.length;
+}
+
+// Export History to CSV
+function exportHistoryToCSV() {
+  if (state.history.length === 0) {
+    alert('Belum ada data untuk diekspor!');
+    return;
+  }
+
+  let csvContent = '\uFEFF'; // UTF-8 BOM
+  csvContent += 'No,Waktu,Tegangan (V),Arus (A),Daya (W),Power Factor,Energi (kWh),Frekuensi (Hz),Kondisi Cahaya (LDR),Status Lampu\r\n';
+
+  state.history.forEach((item, index) => {
+    csvContent += `${index + 1},"${item.timestamp}",${item.voltage},${item.current},${item.power},${item.pf},${item.energy},${item.frequency},"${item.lightCondition}","${item.lampStatus}"\r\n`;
+  });
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const downloadLink = document.createElement('a');
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  
+  downloadLink.setAttribute('href', url);
+  downloadLink.setAttribute('download', `PZEM_LDR_Monitoring_${timestamp}.csv`);
+  document.body.appendChild(downloadLink);
+  downloadLink.click();
+  document.body.removeChild(downloadLink);
+  URL.revokeObjectURL(url);
+}
+
+// Clear History Table
+function clearHistoryTable() {
+  if (confirm('Apakah Anda yakin ingin mengosongkan riwayat data pada tabel?')) {
+    state.history = [];
+    renderHistoryTable();
+  }
+}
+
+// ============================================================================
+// RESET ENERGY (KWH)
+// ============================================================================
+function confirmResetEnergy() {
+  console.log(`Mengirim perintah reset energi ke topic: ${config.topicReset}`);
+  publishMqtt(config.topicReset, 'RESET');
+
+  state.energy = 0.0;
+  dom.valEnergy.textContent = '0.000';
+  dom.lblEstCost.textContent = 'Rp 0';
+
+  closeModal(dom.modalResetEnergy);
+  alert('Perintah Reset Energi telah dikirim ke ESP32! Register kWh PZEM-004T akan kembali ke 0.000.');
+}
+
+// ============================================================================
+// STATUS BADGES & HELPERS
+// ============================================================================
+function updateBrokerStatusBadge(status) {
+  if (status === 'connected') {
+    dom.brokerStatus.className = 'badge badge-online';
+    dom.brokerStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span> Terhubung`;
+  } else if (status === 'connecting') {
+    dom.brokerStatus.className = 'badge bg-amber-950/40 text-amber-300 border border-amber-800/50';
+    dom.brokerStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span> Menghubungkan...`;
+  } else {
+    dom.brokerStatus.className = 'badge badge-offline';
+    dom.brokerStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Terputus`;
+  }
+}
+
+function updateDeviceStatusBadge(isOnline) {
+  state.isDeviceOnline = isOnline;
+  if (isOnline) {
+    dom.deviceStatus.className = 'badge badge-online';
+    dom.deviceStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span> Online`;
+  } else {
+    dom.deviceStatus.className = 'badge badge-offline';
+    dom.deviceStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Offline`;
+  }
+}
+
+function openModal(modalEl) {
+  modalEl.classList.add('active');
+}
+function closeModal(modalEl) {
+  modalEl.classList.remove('active');
+}
+
+// ============================================================================
+// SIMULATION GENERATOR (MODE SIMULASI)
+// ============================================================================
+function toggleSimulation(enable) {
+  state.isSimulating = enable;
+
+  if (enable) {
+    console.log('🚀 Mode Simulasi Diaktifkan');
+    updateBrokerStatusBadge('connected');
+    updateDeviceStatusBadge(true);
+
+    let simEnergy = 2.450;
+    let simCycle = 0;
+
+    state.simTimer = setInterval(() => {
+      simCycle++;
+      // Setiap 5 siklus (10 detik), simulasikan pergantian siang (terang) & malam (gelap)
+      const isNight = (Math.floor(simCycle / 5) % 2 === 1);
+      const simLight = isNight ? 'GELAP' : 'TERANG';
+
+      // Jika mode AUTO: gelap -> lampu ON, terang -> lampu OFF
+      let isLampActive = state.lampState;
+      if (state.controlMode === 'AUTO') {
+        isLampActive = isNight;
+      }
+
+      const baseVolt = 220 + (Math.random() * 5 - 2.5);
+      let baseCurrent = 0.0;
+      let basePower = 0.0;
+      let basePf = 0.0;
+
+      if (isLampActive) {
+        baseCurrent = 0.42 + (Math.random() * 0.1 - 0.05); // ~0.42 A
+        basePower = baseVolt * baseCurrent * 0.98;
+        basePf = 0.97 + (Math.random() * 0.02 - 0.01);
+      } else {
+        baseCurrent = 0.005;
+        basePower = 0.4;
+        basePf = 0.3;
+      }
+
+      simEnergy += (basePower / 1000) * (2 / 3600);
+
+      const simData = {
+        tegangan: parseFloat(baseVolt.toFixed(1)),
+        arus: parseFloat(baseCurrent.toFixed(3)),
+        daya: parseFloat(basePower.toFixed(1)),
+        pf: parseFloat(basePf.toFixed(2)),
+        energi: parseFloat(simEnergy.toFixed(3)),
+        frekuensi: parseFloat((50.0 + (Math.random() * 0.15 - 0.07)).toFixed(1)),
+        status_lampu: isLampActive ? 'ON' : 'OFF',
+        kondisi_cahaya: simLight,
+        mode: state.controlMode
+      };
+
+      processSensorData(simData);
+    }, 2000);
+
+  } else {
+    console.log('🛑 Mode Simulasi Dimatikan');
+    clearInterval(state.simTimer);
+    state.simTimer = null;
+    connectMQTT();
+  }
+}
+
+// ============================================================================
+// EVENT LISTENERS
+// ============================================================================
+function setupEventListeners() {
+  dom.simToggle.addEventListener('change', (e) => {
+    toggleSimulation(e.target.checked);
+  });
+
+  dom.btnToggleChartPause.addEventListener('click', () => {
+    state.isChartPaused = !state.isChartPaused;
+    if (state.isChartPaused) {
+      dom.iconPauseChart.className = 'fa-solid fa-play';
+      dom.textPauseChart.textContent = 'Lanjut';
+    } else {
+      dom.iconPauseChart.className = 'fa-solid fa-pause';
+      dom.textPauseChart.textContent = 'Jeda';
+    }
+  });
+
+  dom.btnExportCsv.addEventListener('click', exportHistoryToCSV);
+  dom.btnClearTable.addEventListener('click', clearHistoryTable);
+
+  dom.btnOpenResetModal.addEventListener('click', () => openModal(dom.modalResetEnergy));
+  dom.btnCancelReset.addEventListener('click', () => closeModal(dom.modalResetEnergy));
+  dom.btnConfirmReset.addEventListener('click', confirmResetEnergy);
+
+  dom.btnOpenSettings.addEventListener('click', () => openModal(dom.modalSettings));
+  dom.btnCloseSettings.addEventListener('click', () => closeModal(dom.modalSettings));
+
+  dom.formSettings.addEventListener('submit', (e) => {
+    e.preventDefault();
+    config.brokerHost = dom.cfgBrokerHost.value.trim();
+    config.brokerPort = parseInt(dom.cfgBrokerPort.value, 10);
+    config.protocol = dom.cfgProtocol.value;
+    config.topicData = dom.cfgTopicData.value.trim();
+    config.topicLampCmd = dom.cfgTopicLamp.value.trim();
+    config.topicModeCmd = dom.cfgTopicMode.value.trim();
+    config.topicLampStatus = dom.cfgTopicStatus.value.trim();
+
+    saveConfigToStorage();
+    closeModal(dom.modalSettings);
+    connectMQTT();
+  });
+
+  dom.btnResetDefaultCfg.addEventListener('click', () => {
+    dom.cfgBrokerHost.value = 'broker.hivemq.com';
+    dom.cfgBrokerPort.value = '8884';
+    dom.cfgProtocol.value = 'wss';
+    dom.cfgTopicData.value = 'monitoring/pzem/data';
+    dom.cfgTopicLamp.value = 'monitoring/pzem/lampu';
+    dom.cfgTopicMode.value = 'monitoring/pzem/mode';
+    dom.cfgTopicStatus.value = 'monitoring/pzem/status';
+  });
+
+  window.addEventListener('click', (e) => {
+    if (e.target === dom.modalResetEnergy) closeModal(dom.modalResetEnergy);
+    if (e.target === dom.modalSettings) closeModal(dom.modalSettings);
+  });
+}
+
+  </script>
+</body>
+</html>
